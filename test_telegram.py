@@ -60,6 +60,12 @@ class ClientTests(unittest.TestCase):
         client.send_message("hi")
         self.assertEqual(waits, [60])
 
+    def test_malformed_retry_after_uses_bounded_backoff(self):
+        limited = fake_response(429, payload={"parameters": {"retry_after": float("nan")}})
+        client, _, waits = self.make(limited, fake_response(200))
+        self.assertEqual(client.send_message("hi"), (True, ""))
+        self.assertEqual(waits, [1.0])
+
     def test_server_error_is_retried_with_backoff(self):
         client, _, waits = self.make(fake_response(502), fake_response(500), fake_response(200))
         self.assertTrue(client.send_message("hi")[0])
