@@ -28,6 +28,11 @@ class FormatTests(unittest.TestCase):
         text = format_message("T" * 5000, "s", "https://example.org/1")
         self.assertLessEqual(len(text), MAX_LEN)
 
+    def test_very_long_url_never_exceeds_telegram_limit(self):
+        text = format_message("Title", "S" * 10000, "https://example.org/?q=" + "&" * 10000)
+        self.assertLessEqual(len(text), MAX_LEN)
+        self.assertIn("Article URL omitted (too long)", text)
+
 
 class ClientTests(unittest.TestCase):
     def make(self, *responses, retries=3):
@@ -71,6 +76,13 @@ class ClientTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("could not reach Telegram", error)
         self.assertEqual(session.post.call_count, 4)
+
+    def test_http_200_without_ok_true_is_not_success(self):
+        client, session, _ = self.make(fake_response(200, payload={"ok": False, "description": "rejected"}), retries=0)
+        ok, error = client.send_message("hi")
+        self.assertFalse(ok)
+        self.assertIn("rejected", error)
+        self.assertEqual(session.post.call_count, 1)
 
     def test_client_error_is_not_retried_and_shows_description(self):
         bad = fake_response(400, payload={"ok": False, "description": "Bad Request: can't parse entities"})
