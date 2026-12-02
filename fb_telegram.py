@@ -1,6 +1,7 @@
 """Posts messages to a Telegram chat or channel."""
 
 import html
+import math
 import time
 
 import requests
@@ -16,23 +17,50 @@ def _esc(text: str) -> str:
     return html.escape(text, quote=False)
 
 
-def format_message(title: str, summary: str, link: str) -> str:
-    """Builds the HTML message. Title and summary are escaped, so characters like
-    < and & cannot break Telegram's HTML parsing. Too long messages are shortened."""
-    title = title if len(title) <= 300 else title[:299] + "…"
-    while True:
-        text = f"<b>{_esc(title)}</b>\n\n{_esc(summary)}\n\n{_esc(link)}"
-        if len(text) <= MAX_LEN or not summary:
-            return text
-        summary = summary[: max(0, int(len(summary) * 0.9) - 1)].rstrip() + "…" if len(summary) > 1 else ""
+def _escape_limited(value: str, limit: int) -> str:
+    """Escape HTML text without cutting an entity in half."""
+    parts = []
+    used = 0
+    truncated = False
+    for character in value:
+        escaped = _esc(character)
+        if used + len(escaped) > limit:
+            truncated = True
+            break
+        parts.append(escaped)
+        used += len(escaped)
+    if truncated and used + 1 <= limit:
+        parts.append("…")
+    return "".join(parts)
 
+
+def format_message(title: str, summary: str, link: str) -> str:
+    """Build valid Telegram HTML and keep the final message within its hard limit."""
+    escaped_title = _escape_limited(str(title), 1200)
+    escaped_link = _esc(str(link))
+    if len(escaped_link) > 2500:
+        escaped_link = "Article URL omitted (too long)"
+    fixed_length = len(f"<b>{escaped_title}</b>\n\n\n\n{escaped_link}")
+    summary_budget = max(0, MAX_LEN - fixed_length)
+    escaped_summary = _escape_limited(str(summary), summary_budget)
+    return f"<b>{escaped_title}</b>\n\n{escaped_summary}\n\n{escaped_link}"
 
 class TelegramClient:
     def __init__(self, token: str, chat_id: str, timeout: float = 10, retries: int = 3, backoff: float = 2.0,
                  session=None, sleep=time.sleep):
-        self.token = token
-        self.chat_id = chat_id
-        self.url = SEND_URL.format(token=token)
+        if not isinstance(token, str) or not token.strip():
+            raise ValueError("token must not be empty")
+        if not isinstance(chat_id, str) or not chat_id.strip():
+            raise ValueError("chat_id must not be empty")
+        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("timeout must be finite and greater than zero")
+        if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
+            raise ValueError("retries must be a non-negative integer")
+        if not isinstance(backoff, (int, float)) or not math.isfinite(backoff) or backoff < 0:
+            raise ValueError("backoff must be finite and non-negative")
+        self.token = token.strip()
+        self.chat_id = chat_id.strip()
+        self.url = SEND_URL.format(token=self.token)
         self.timeout = timeout
         self.retries = retries
         self.backoff = backoff
@@ -57,16 +85,23 @@ class TelegramClient:
             except requests.RequestException as e:
                 return False, f"request failed: {self._clean(e)}"
             else:
-                if response.status_code == 200:
-                    return True, ""
                 try:
                     body = response.json()
                 except ValueError:
                     body = {}
-                description = body.get("description") or response.text[:200]
+                if response.status_code == 200 and isinstance(body, dict) and body.get("ok") is True:
+                    return True, ""
+                description = (
+                    body.get("description") if isinstance(body, dict) else None
+                ) or response.text[:200] or "Telegram returned an invalid success response"
                 error = self._clean(f"HTTP {response.status_code}: {description}")
                 if response.status_code == 429:
-                    wait = min(body.get("parameters", {}).get("retry_after", wait), MAX_RETRY_WAIT)
+                    parameters = body.get("parameters", {}) if isinstance(body, dict) else {}
+                    retry_after = parameters.get("retry_after", wait) if isinstance(parameters, dict) else wait
+                    try:
+                        wait = min(max(float(retry_after), 0.0), MAX_RETRY_WAIT)
+                    except (TypeError, ValueError):
+                        wait = min(wait, MAX_RETRY_WAIT)
                 elif response.status_code < 500:
                     return False, error  # retrying will not help
 
