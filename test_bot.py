@@ -28,6 +28,14 @@ class BotTests(unittest.TestCase):
         return check_feed(FEED, self.store, self.summarizer, self.telegram, fetch=lambda url: articles,
                           sleep=self.sleeps.append, log=self.logs.append, **options)
 
+    def test_invalid_runtime_limits_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self.check([article(1)], max_per_check=0)
+        with self.assertRaises(ValueError):
+            self.check([article(1)], delay=-0.1)
+        with self.assertRaises(ValueError):
+            run_loop([FEED], self.store, self.summarizer, self.telegram, interval=0, once=True)
+
     def test_posts_new_articles_oldest_first(self):
         feed = [article(3), article(2), article(1)]  # feeds list the newest first
         posted, errors = self.check(feed)
