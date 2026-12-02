@@ -1,5 +1,7 @@
 """Summarizes an article with the Gemini API."""
 
+import math
+import re
 import sys
 import time
 
@@ -33,10 +35,22 @@ class PlainSummarizer:
 class GeminiSummarizer:
     def __init__(self, api_key: str, model: str = DEFAULT_MODEL, topic: str = DEFAULT_TOPIC, timeout: float = 20,
                  retries: int = 2, backoff: float = 2.0, session=None, sleep=time.sleep):
-        self.api_key = api_key
+        if not isinstance(api_key, str) or not api_key.strip():
+            raise ValueError("api_key must not be empty")
+        if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", model):
+            raise ValueError("model must be a simple Gemini model identifier")
+        if not isinstance(topic, str) or not topic.strip() or len(topic) > 120 or any(c in topic for c in "\r\n"):
+            raise ValueError("topic must be a non-empty single line of at most 120 characters")
+        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("timeout must be finite and positive")
+        if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
+            raise ValueError("retries must be a non-negative integer")
+        if not isinstance(backoff, (int, float)) or not math.isfinite(backoff) or backoff < 0:
+            raise ValueError("backoff must be finite and non-negative")
+        self.api_key = api_key.strip()
         self.url = URL_TEMPLATE.format(model=model)
-        self.headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
-        self.topic = topic
+        self.headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
+        self.topic = topic.strip()
         self.timeout = timeout
         self.retries = retries
         self.backoff = backoff
