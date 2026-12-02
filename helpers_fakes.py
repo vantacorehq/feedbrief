@@ -9,7 +9,7 @@ def fake_response(status=200, payload=None, headers=None, content=b"", text=""):
     response.headers = headers or {}
     response.content = content
     response.text = text
-    response.json.return_value = payload if payload is not None else {}
+    response.json.return_value = payload if payload is not None else {"ok": True}
     if status >= 400:
         response.raise_for_status.side_effect = requests.HTTPError(f"HTTP {status}", response=response)
     else:
