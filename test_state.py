@@ -35,9 +35,21 @@ class StateTests(unittest.TestCase):
         self.assertEqual(seen[0], "link20")
         self.assertEqual(seen[-1], f"link{SEEN_LIMIT + 19}")
 
-    def test_corrupt_file_is_ignored(self):
+    def test_corrupt_file_is_preserved_for_recovery(self):
         self.store.path.write_text("{oops", encoding="utf-8")
         self.assertEqual(self.store.load()["seen"], [])
+        self.assertFalse(self.store.path.exists())
+        self.assertTrue(self.store.path.with_name("state.json.corrupt").exists())
+
+    def test_malformed_state_fields_are_normalized(self):
+        self.store.path.write_text(
+            '{"seen":"not-a-list","failures":[],"baselined":{}}',
+            encoding="utf-8",
+        )
+        self.assertEqual(
+            self.store.load(),
+            {"seen": [], "failures": {}, "baselined": []},
+        )
 
 
 if __name__ == "__main__":
