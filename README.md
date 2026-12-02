@@ -80,7 +80,7 @@ The picture shows a made-up feed and made-up articles. The Telegram part is a mo
 
     python -m unittest discover -s . -p "test_*.py"
 
-62 tests cover feed parsing, the Gemini and Telegram clients (with retries and rate limits), state, the posting logic and the command line. Network calls are mocked, so the real services are not called. Tested with Python 3.12.
+The suite covers feed parsing, Gemini and Telegram retries/rate limits, state persistence, posting logic and the command line. Network calls are mocked; the real services are not contacted. feed parsing, the Gemini and Telegram clients (with retries and rate limits), state, the posting logic and the command line. Network calls are mocked, so the real services are not called. Tested with Python 3.12.
 
 ## Files
 
