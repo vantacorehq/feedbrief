@@ -4,6 +4,7 @@ Usage: python feedbrief.py <run|test-telegram> ...
 """
 
 import argparse
+import math
 import sys
 
 from fb_bot import run_loop
@@ -14,6 +15,36 @@ from fb_state import StateStore
 from fb_telegram import TelegramClient
 
 __version__ = "1.0.0"
+
+
+def _interval(value: str) -> int:
+    try:
+        interval = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("interval must be an integer") from error
+    if interval < 60:
+        raise argparse.ArgumentTypeError("interval must be at least 60 seconds")
+    return interval
+
+
+def _max_per_check(value: str) -> int:
+    try:
+        count = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("max-per-check must be an integer") from error
+    if not 1 <= count <= 20:
+        raise argparse.ArgumentTypeError("max-per-check must be between 1 and 20")
+    return count
+
+
+def _delay(value: str) -> float:
+    try:
+        delay = float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("delay must be a number") from error
+    if not math.isfinite(delay) or delay < 0:
+        raise argparse.ArgumentTypeError("delay must be finite and non-negative")
+    return delay
 
 
 def cmd_run(args) -> int:
@@ -66,9 +97,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("run", help="Watch the feeds and post summaries")
     p.add_argument("--feed", action="append", help="RSS or Atom feed URL (repeat for several, default: CoinDesk crypto news)")
-    p.add_argument("--interval", type=int, default=900, help="Seconds between checks (default 900)")
-    p.add_argument("--max-per-check", type=int, default=3, help="Most articles to post per feed per check (default 3)")
-    p.add_argument("--delay", type=float, default=5.0, help="Seconds between Telegram messages (default 5)")
+    p.add_argument("--interval", type=_interval, default=900, help="Seconds between checks (minimum 60; default 900)")
+    p.add_argument("--max-per-check", type=_max_per_check, default=3, help="Most articles to post per feed per check (1 to 20; default 3)")
+    p.add_argument("--delay", type=_delay, default=5.0, help="Seconds between Telegram messages (non-negative; default 5)")
     p.add_argument("--once", action="store_true", help="Run a single check and exit")
     p.add_argument("--from-now", action="store_true", help="On the first check of a feed, skip the articles already in it")
     p.add_argument("--dry-run", action="store_true", help="Print the messages instead of posting them (needs no Telegram keys)")
