@@ -99,7 +99,10 @@ class TelegramClient:
                     parameters = body.get("parameters", {}) if isinstance(body, dict) else {}
                     retry_after = parameters.get("retry_after", wait) if isinstance(parameters, dict) else wait
                     try:
-                        wait = min(max(float(retry_after), 0.0), MAX_RETRY_WAIT)
+                        parsed_wait = float(retry_after)
+                        if not math.isfinite(parsed_wait):
+                            raise ValueError("retry_after must be finite")
+                        wait = min(max(parsed_wait, 0.0), MAX_RETRY_WAIT)
                     except (TypeError, ValueError):
                         wait = min(wait, MAX_RETRY_WAIT)
                 elif response.status_code < 500:
