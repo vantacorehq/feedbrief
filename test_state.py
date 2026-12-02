@@ -41,6 +41,14 @@ class StateTests(unittest.TestCase):
         self.assertFalse(self.store.path.exists())
         self.assertTrue(self.store.path.with_name("state.json.corrupt").exists())
 
+    def test_symlinked_state_file_is_rejected(self):
+        target = self.store.dir / "external.json"
+        target.write_text('{"seen": ["outside"]}', encoding="utf-8")
+        self.store.path.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, "must not be a symlink"):
+            self.store.load()
+        self.assertEqual(target.read_text(encoding="utf-8"), '{"seen": ["outside"]}')
+
     def test_malformed_state_fields_are_normalized(self):
         self.store.path.write_text(
             '{"seen":"not-a-list","failures":[],"baselined":{}}',
