@@ -43,7 +43,11 @@ class StateStore:
 
     def load(self) -> dict:
         state = {}
+        if self.path.is_symlink():
+            raise ValueError("state file must not be a symlink")
         if self.path.exists():
+            if not self.path.is_file():
+                raise ValueError("state path must be a regular file")
             try:
                 with open(self.path, "r", encoding="utf-8") as stream:
                     state = json.load(stream)
