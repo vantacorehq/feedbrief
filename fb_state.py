@@ -8,11 +8,31 @@ SEEN_LIMIT = 500  # how many posted links to remember (the most recent ones)
 
 
 def _write_json_atomic(path: Path, data) -> None:
-    """Writes to a temporary file first, so a crash cannot leave a half-written file."""
-    temp = path.with_name(path.name + ".tmp")
-    with open(temp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(temp, path)
+    """Write through a unique same-directory temporary file and fsync before replace."""
+    import tempfile
+
+    fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=2, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, path)
+    except BaseException:
+        try:
+            os.unlink(temporary_name)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def _preserve_corrupt(path: Path) -> None:
+    backup = path.with_name(path.name + ".corrupt")
+    suffix = 1
+    while backup.exists():
+        backup = path.with_name(f"{path.name}.corrupt.{suffix}")
+        suffix += 1
+    os.replace(path, backup)
 
 
 class StateStore:
@@ -25,19 +45,31 @@ class StateStore:
         state = {}
         if self.path.exists():
             try:
-                with open(self.path, "r", encoding="utf-8") as f:
-                    state = json.load(f)
-            except (json.JSONDecodeError, OSError):
+                with open(self.path, "r", encoding="utf-8") as stream:
+                    state = json.load(stream)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                _preserve_corrupt(self.path)
                 state = {}
-        if not isinstance(state, dict):
-            state = {}
-        state.setdefault("seen", [])
-        state.setdefault("failures", {})
-        state.setdefault("baselined", [])
+            if not isinstance(state, dict):
+                _preserve_corrupt(self.path)
+                state = {}
+        if not isinstance(state.get("seen"), list):
+            state["seen"] = []
+        if not isinstance(state.get("failures"), dict):
+            state["failures"] = {}
+        if not isinstance(state.get("baselined"), list):
+            state["baselined"] = []
         return state
 
     def save(self, state: dict) -> None:
-        state = dict(state)
-        # "seen" is an ordered list, so trimming drops the oldest links, not random ones
-        state["seen"] = list(state.get("seen", []))[-SEEN_LIMIT:]
-        _write_json_atomic(self.path, state)
+        if not isinstance(state, dict):
+            raise ValueError("state must be a dictionary")
+        normalized = dict(state)
+        seen = normalized.get("seen", [])
+        # "seen" is ordered, so trimming drops the oldest links, not random ones.
+        normalized["seen"] = list(seen)[-SEEN_LIMIT:] if isinstance(seen, list) else []
+        if not isinstance(normalized.get("failures"), dict):
+            normalized["failures"] = {}
+        if not isinstance(normalized.get("baselined"), list):
+            normalized["baselined"] = []
+        _write_json_atomic(self.path, normalized)
