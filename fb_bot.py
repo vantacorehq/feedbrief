@@ -21,7 +21,7 @@ def check_feed(feed_url, store, summarizer, telegram, max_per_check=3, from_now=
     """Checks one feed. Returns (posted, errors)."""
     if not isinstance(max_per_check, int) or isinstance(max_per_check, bool) or not 1 <= max_per_check <= 20:
         raise ValueError("max_per_check must be an integer between 1 and 20")
-    if not isinstance(delay, (int, float)) or not math.isfinite(delay) or delay < 0:
+    if isinstance(delay, bool) or not isinstance(delay, (int, float)) or not math.isfinite(delay) or delay < 0:
         raise ValueError("delay must be finite and non-negative")
     fetch = fetch or fetch_articles
     try:
@@ -32,7 +32,13 @@ def check_feed(feed_url, store, summarizer, telegram, max_per_check=3, from_now=
 
     state = store.load()
     seen = state["seen"]
-    new_articles = [a for a in articles if a["link"] and a["link"] not in seen]
+    seen_links = {link for link in seen if isinstance(link, str)}
+    new_articles = []
+    for article in articles:
+        link = article.get("link", "")
+        if link and link not in seen_links:
+            new_articles.append(article)
+            seen_links.add(link)
     log(f"[{_stamp()}] {feed_url}: {len(articles)} articles in the feed, {len(new_articles)} new.")
 
     if from_now and feed_url not in state["baselined"]:
@@ -93,7 +99,7 @@ def run_cycle(feeds, store, summarizer, telegram, **options) -> tuple:
 def run_loop(feeds, store, summarizer, telegram, interval=900, once=False, sleep=time.sleep, **options) -> int:
     """Runs cycles until stopped (Ctrl+C). With once=True runs a single cycle.
     Returns the number of errors of the last cycle."""
-    if not isinstance(interval, (int, float)) or not math.isfinite(interval) or interval <= 0:
+    if isinstance(interval, bool) or not isinstance(interval, (int, float)) or not math.isfinite(interval) or interval <= 0:
         raise ValueError("interval must be finite and positive")
     while True:
         _, errors = run_cycle(feeds, store, summarizer, telegram, sleep=sleep, **options)
