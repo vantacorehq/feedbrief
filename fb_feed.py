@@ -55,8 +55,18 @@ def _entry_to_article(entry) -> dict:
 
 def parse_feed(content) -> list:
     """Returns a list of {title, link, summary}, in the order of the feed."""
+    if isinstance(content, str):
+        raw = content.encode("utf-8")
+    elif isinstance(content, (bytes, bytearray)):
+        raw = bytes(content)
+    else:
+        raise ValueError("feed content must be text or bytes")
+    if len(raw) > MAX_FEED_BYTES:
+        raise ValueError(f"feed exceeds {MAX_FEED_BYTES} bytes")
+    if re.search(rb"<!\\s*(?:DOCTYPE|ENTITY)\\b", raw, re.IGNORECASE):
+        raise ValueError("DTD and entity declarations are not allowed in feeds")
     try:
-        root = ET.fromstring(content)
+        root = ET.fromstring(raw)
     except ET.ParseError as e:
         raise ValueError(f"Could not parse the feed as XML: {e}")
 
