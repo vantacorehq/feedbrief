@@ -1,6 +1,7 @@
 """Downloads and parses an RSS 2.0 or Atom feed (standard library only)."""
 
 import html
+import math
 import re
 import xml.etree.ElementTree as ET
 
@@ -72,7 +73,7 @@ def parse_feed(content) -> list:
 
 def fetch_articles(url: str, timeout: float = 15, session=None) -> list:
     """Download and parse a feed with a strict response-size limit."""
-    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be a positive number")
     client = session if session is not None else requests
     response = client.get(
