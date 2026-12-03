@@ -34,7 +34,11 @@ class BotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check([article(1)], delay=-0.1)
         with self.assertRaises(ValueError):
+            self.check([article(1)], delay=True)
+        with self.assertRaises(ValueError):
             run_loop([FEED], self.store, self.summarizer, self.telegram, interval=0, once=True)
+        with self.assertRaises(ValueError):
+            run_loop([FEED], self.store, self.summarizer, self.telegram, interval=True, once=True)
 
     def test_posts_new_articles_oldest_first(self):
         feed = [article(3), article(2), article(1)]  # feeds list the newest first
@@ -50,6 +54,12 @@ class BotTests(unittest.TestCase):
         self.assertEqual(self.summarizer.calls, ["Title 1", "Title 2"])
         self.assertEqual(self.check(feed, max_per_check=2), (2, 0))
         self.assertEqual(self.summarizer.calls[2:], ["Title 3", "Title 4"])
+
+    def test_duplicate_links_in_one_feed_are_posted_only_once(self):
+        feed = [article(1), article(1), article(2), article(2)]
+        self.assertEqual(self.check(feed), (2, 0))
+        self.assertEqual(self.summarizer.calls, ["Title 1", "Title 2"])
+        self.assertEqual(len(self.telegram.sent), 2)
 
     def test_nothing_is_posted_twice_even_after_restart(self):
         feed = [article(2), article(1)]
