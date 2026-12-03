@@ -3,7 +3,7 @@ from unittest import mock
 
 import requests
 
-from fb_feed import clean_text, fetch_articles, parse_feed
+from fb_feed import MAX_FEED_BYTES, clean_text, fetch_articles, parse_feed
 from helpers_fakes import fake_response
 
 RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -83,6 +83,34 @@ class FeedTests(unittest.TestCase):
         session.get.return_value = fake_response(503)
         with self.assertRaises(requests.HTTPError):
             fetch_articles("https://example.org/feed", session=session)
+
+    def test_fetch_rejects_oversized_content_length(self):
+        session = mock.Mock()
+        session.get.return_value = fake_response(
+            content=b"",
+            headers={"Content-Length": str(MAX_FEED_BYTES + 1)},
+        )
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            fetch_articles("https://example.org/feed", session=session)
+
+    def test_fetch_rejects_oversized_stream_without_content_length(self):
+        session = mock.Mock()
+        response = fake_response(content=b"")
+        response.iter_content.return_value = [b"x" * (MAX_FEED_BYTES + 1)]
+        session.get.return_value = response
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            fetch_articles("https://example.org/feed", session=session)
+
+    def test_fetch_closes_response_after_parse(self):
+        session = mock.Mock()
+        response = fake_response(content=RSS)
+        session.get.return_value = response
+        fetch_articles("https://example.org/feed", session=session)
+        response.close.assert_called_once()
+
+    def test_fetch_rejects_invalid_timeout(self):
+        with self.assertRaises(ValueError):
+            fetch_articles("https://example.org/feed", timeout=0)
 
 
 if __name__ == "__main__":
