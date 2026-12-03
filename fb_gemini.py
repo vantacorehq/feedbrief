@@ -48,7 +48,7 @@ class GeminiSummarizer:
         self.timeout = timeout
         self.retries = retries
         self.backoff = backoff
-        self.session = session or requests
+        self.session = session if session is not None else requests
         self.sleep = sleep
 
     def _request(self, payload: dict) -> dict:
