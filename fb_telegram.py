@@ -58,11 +58,11 @@ class TelegramClient:
             raise ValueError("token must not be empty")
         if not isinstance(chat_id, str) or not chat_id.strip():
             raise ValueError("chat_id must not be empty")
-        if not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be finite and greater than zero")
         if not isinstance(retries, int) or isinstance(retries, bool) or retries < 0:
             raise ValueError("retries must be a non-negative integer")
-        if not isinstance(backoff, (int, float)) or not math.isfinite(backoff) or backoff < 0:
+        if isinstance(backoff, bool) or not isinstance(backoff, (int, float)) or not math.isfinite(backoff) or backoff < 0:
             raise ValueError("backoff must be finite and non-negative")
         self.token = token.strip()
         self.chat_id = chat_id.strip()
@@ -70,7 +70,7 @@ class TelegramClient:
         self.timeout = timeout
         self.retries = retries
         self.backoff = backoff
-        self.session = session or requests
+        self.session = session if session is not None else requests
         self.sleep = sleep
 
     def _clean(self, text: str) -> str:
