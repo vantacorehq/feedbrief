@@ -67,6 +67,19 @@ class FeedTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "XML"):
             parse_feed(b"<html><body>not a feed")
 
+    def test_parse_rejects_dtd_and_entity_declarations(self):
+        xml = b'<!DOCTYPE rss [<!ENTITY payload "expanded">]><rss><channel/></rss>'
+        with self.assertRaisesRegex(ValueError, "DTD and entity"):
+            parse_feed(xml)
+
+    def test_parse_rejects_oversized_direct_input(self):
+        with self.assertRaisesRegex(ValueError, "exceeds"):
+            parse_feed(b"x" * (MAX_FEED_BYTES + 1))
+
+    def test_parse_accepts_text_input(self):
+        articles = parse_feed(RSS.decode("utf-8"))
+        self.assertEqual(articles[0]["title"], "First & best")
+
     def test_unsupported_format(self):
         with self.assertRaisesRegex(ValueError, "Unsupported"):
             parse_feed(b"<root><item/></root>")
