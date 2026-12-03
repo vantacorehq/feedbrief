@@ -8,6 +8,7 @@ def fake_response(status=200, payload=None, headers=None, content=b"", text=""):
     response.status_code = status
     response.headers = headers or {}
     response.content = content
+    response.iter_content.return_value = [content] if content else []
     response.text = text
     response.json.return_value = payload if payload is not None else {"ok": True}
     if status >= 400:
