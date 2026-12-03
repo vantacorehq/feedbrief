@@ -28,6 +28,11 @@ class FormatTests(unittest.TestCase):
         text = format_message("T" * 5000, "s", "https://example.org/1")
         self.assertLessEqual(len(text), MAX_LEN)
 
+    def test_astral_unicode_respects_utf16_message_limit(self):
+        text = format_message("Title", "🙂" * 5000, "https://example.org/1")
+        self.assertLessEqual(len(text.encode("utf-16-le")) // 2, MAX_LEN)
+        self.assertTrue(text.endswith("https://example.org/1"))
+
     def test_very_long_url_never_exceeds_telegram_limit(self):
         text = format_message("Title", "S" * 10000, "https://example.org/?q=" + "&" * 10000)
         self.assertLessEqual(len(text), MAX_LEN)
