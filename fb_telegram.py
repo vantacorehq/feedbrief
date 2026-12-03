@@ -17,18 +17,24 @@ def _esc(text: str) -> str:
     return html.escape(text, quote=False)
 
 
+def _utf16_units(text: str) -> int:
+    """Telegram measures message/entity offsets in UTF-16 code units."""
+    return len(text.encode("utf-16-le")) // 2
+
+
 def _escape_limited(value: str, limit: int) -> str:
-    """Escape HTML text without cutting an entity in half."""
+    """Escape HTML text without cutting an entity or exceeding UTF-16 units."""
     parts = []
     used = 0
     truncated = False
     for character in value:
         escaped = _esc(character)
-        if used + len(escaped) > limit:
+        units = _utf16_units(escaped)
+        if used + units > limit:
             truncated = True
             break
         parts.append(escaped)
-        used += len(escaped)
+        used += units
     if truncated and used + 1 <= limit:
         parts.append("…")
     return "".join(parts)
@@ -38,9 +44,9 @@ def format_message(title: str, summary: str, link: str) -> str:
     """Build valid Telegram HTML and keep the final message within its hard limit."""
     escaped_title = _escape_limited(str(title), 1200)
     escaped_link = _esc(str(link))
-    if len(escaped_link) > 2500:
+    if _utf16_units(escaped_link) > 2500:
         escaped_link = "Article URL omitted (too long)"
-    fixed_length = len(f"<b>{escaped_title}</b>\n\n\n\n{escaped_link}")
+    fixed_length = _utf16_units(f"<b>{escaped_title}</b>\n\n\n\n{escaped_link}")
     summary_budget = max(0, MAX_LEN - fixed_length)
     escaped_summary = _escape_limited(str(summary), summary_budget)
     return f"<b>{escaped_title}</b>\n\n{escaped_summary}\n\n{escaped_link}"
