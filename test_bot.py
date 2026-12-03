@@ -56,7 +56,7 @@ class BotTests(unittest.TestCase):
         self.assertEqual(self.summarizer.calls[2:], ["Title 3", "Title 4"])
 
     def test_duplicate_links_in_one_feed_are_posted_only_once(self):
-        feed = [article(1), article(1), article(2), article(2)]
+        feed = [article(2), article(2), article(1), article(1)]
         self.assertEqual(self.check(feed), (2, 0))
         self.assertEqual(self.summarizer.calls, ["Title 1", "Title 2"])
         self.assertEqual(len(self.telegram.sent), 2)
