@@ -109,8 +109,9 @@ class FeedTests(unittest.TestCase):
         response.close.assert_called_once()
 
     def test_fetch_rejects_invalid_timeout(self):
-        with self.assertRaises(ValueError):
-            fetch_articles("https://example.org/feed", timeout=0)
+        for timeout in (0, float("nan"), float("inf")):
+            with self.subTest(timeout=timeout), self.assertRaises(ValueError):
+                fetch_articles("https://example.org/feed", timeout=timeout)
 
 
 if __name__ == "__main__":
