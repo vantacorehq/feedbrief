@@ -63,7 +63,7 @@ def parse_feed(content) -> list:
         raise ValueError("feed content must be text or bytes")
     if len(raw) > MAX_FEED_BYTES:
         raise ValueError(f"feed exceeds {MAX_FEED_BYTES} bytes")
-    if re.search(rb"<!\\s*(?:DOCTYPE|ENTITY)\\b", raw, re.IGNORECASE):
+    if re.search(rb"<!\s*(?:DOCTYPE|ENTITY)\b", raw, re.IGNORECASE):
         raise ValueError("DTD and entity declarations are not allowed in feeds")
     try:
         root = ET.fromstring(raw)
