@@ -46,6 +46,11 @@ class ClientTests(unittest.TestCase):
         waits = []
         return TelegramClient("123:SECRET", "-100", session=session, retries=retries, backoff=1.0, sleep=waits.append), session, waits
 
+    def test_timeout_and_backoff_reject_booleans(self):
+        for option in ("timeout", "backoff"):
+            with self.subTest(option=option), self.assertRaises(ValueError):
+                TelegramClient("T", "C", **{option: True})
+
     def test_success_and_payload(self):
         client, session, _ = self.make(fake_response(200))
         self.assertEqual(client.send_message("hi"), (True, ""))
