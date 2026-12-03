@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 import requests
 
 DEFAULT_FEED = "https://www.coindesk.com/arc/outboundfeeds/rss/"
+MAX_FEED_BYTES = 5 * 1024 * 1024
+FEED_CHUNK_BYTES = 64 * 1024
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; feedbrief/1.0)"}
 
 _TAGS = re.compile(r"<[^>]+>")
@@ -69,7 +71,30 @@ def parse_feed(content) -> list:
 
 
 def fetch_articles(url: str, timeout: float = 15, session=None) -> list:
-    """Downloads the feed (with a timeout) and parses it."""
-    response = (session or requests).get(url, headers=HEADERS, timeout=timeout)
-    response.raise_for_status()
-    return parse_feed(response.content)
+    """Download and parse a feed with a strict response-size limit."""
+    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
+        raise ValueError("timeout must be a positive number")
+    client = session if session is not None else requests
+    response = client.get(
+        url,
+        headers=HEADERS,
+        timeout=timeout,
+        stream=True,
+    )
+    try:
+        response.raise_for_status()
+        content_length = response.headers.get("Content-Length", "")
+        if str(content_length).isdigit() and int(content_length) > MAX_FEED_BYTES:
+            raise ValueError(f"feed exceeds {MAX_FEED_BYTES} bytes")
+        content = bytearray()
+        for chunk in response.iter_content(chunk_size=FEED_CHUNK_BYTES):
+            if not chunk:
+                continue
+            if len(content) + len(chunk) > MAX_FEED_BYTES:
+                raise ValueError(f"feed exceeds {MAX_FEED_BYTES} bytes")
+            content.extend(chunk)
+        return parse_feed(bytes(content))
+    finally:
+        close = getattr(response, "close", None)
+        if callable(close):
+            close()
